@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hey Bae!</title>
+  <style>
+    :root {
+      --sky-top: #cfe9ff;
+      --sky-mid: #e6f4ff;
+      --sky-bot: #f5fbff;
+      --card: rgba(255, 255, 255, 0.95);
+      --ink: #173459;
+      --muted: #58789e;
+      --border: #c9e3fa;
+      --pill: #edf7ff;
+      --pill-hover: #dceeff;
+      --accent: #2589e8;
+      --rose: #ff5d8f;
+      --rose-soft: #fff0f5;
+      --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      font-family: "Nunito", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 18% 16%, rgba(255, 255, 255, 0.85), transparent 45%),
+        radial-gradient(circle at 85% 82%, rgba(147, 206, 255, 0.45), transparent 48%),
+        linear-gradient(175deg, var(--sky-top), var(--sky-mid) 55%, var(--sky-bot));
+      overflow: hidden;
+      position: relative;
+    }
+
+    #bgPenguins,
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #bgPenguins { z-index: 0; }
+    #fxCanvas   { z-index: 1; }
+
+    .card {
+      width: 100%;
+      max-width: 430px;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 30px;
+      padding: 26px 24px 24px;
+      box-shadow:
+        0 20px 50px rgba(23, 52, 89, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      text-align: center;
+      position: relative;
+      z-index: 2;
+      transition: border-color 0.3s ease, background 0.3s ease;
+    }
+
+    .card.angry {
+      border-color: #fda4af;
+      background: rgba(255, 248, 250, 0.97);
+    }
+
+    .arena {
+      border-radius: 24px;
+      padding: 20px 16px 16px;
+      background: linear-gradient(180deg, #eef8ff, #d9efff);
+      border: 1.5px solid #c2e0fa;
+      display: grid;
+      place-items: center;
+      margin-bottom: 18px;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.3s ease, border-color 0.3s ease;
+    }
+
+    .arena.angry {
+      background: linear-gradient(180deg, #fff1f5, #ffe2ea);
+      border-color: #fecdd3;
+    }
+
+    .auto-badge {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .arena.angry .auto-badge {
+      color: #be123c;
+      border-color: #fda4af;
+    }
+
+    .penguin-stage {
+      width: 132px;
+      height: 132px;
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .penguin-svg {
+      width: 124px;
+      height: 124px;
+      overflow: visible;
+      animation: idleBob 5.2s ease-in-out infinite;
+    }
+
+    .arena.angry .penguin-svg {
+      animation: grumpyWobble 2.2s ease-in-out infinite;
+    }
+
+    .penguin-stage.hop .penguin-svg   { animation: autoHop 1.1s ease-in-out; }
+    .penguin-stage.spin .penguin-svg  { animation: autoSpin 1.4s ease-in-out; }
+    .penguin-stage.slide .penguin-svg { animation: bellySlide 1.5s ease-in-out; }
+    .penguin-stage.peek .penguin-svg  { animation: peekAround 1.6s ease-in-out; }
+    .penguin-stage.wave .wing-r       { animation: autoWave 1.2s ease-in-out 1; }
+    .penguin-stage.clap .wing-l       { animation: clapL 0.9s ease-in-out 2; }
+    .penguin-stage.clap .wing-r       { animation: clapR 0.9s ease-in-out 2; }
+
+    .heart-halo {
+      opacity: 0;
+      transform: scale(0.75);
+      transform-origin: 80px 24px;
+      transition: opacity 0.4s ease, transform 0.5s ease;
+    }
+
+    .arena[data-heart="on"] .heart-halo {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .angry-marks {
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .arena.angry .angry-marks {
+      opacity: 1;
+    }
+
+    .dizzy-stars {
+      opacity: 0;
+      transform-origin: 80px 38px;
+      transition: opacity 0.35s ease;
+    }
+
+    .penguin-stage.spin .dizzy-stars {
+      opacity: 1;
+      animation: orbitStars 1.4s linear;
+    }
+
+    .wing-l { transform-origin: 44px 84px; animation: flapL 5.2s ease-in-out infinite; }
+    .wing-r { transform-origin: 116px 84px; animation: flapR 5.2s ease-in-out infinite; }
+    .eyes   { transform-origin: 80px 56px; animation: blink 7.5s ease-in-out infinite; }
+
+    @keyframes idleBob {
+      0%, 100% { transform: translateY(0); }
+      50%      { transform: translateY(-3px); }
+    }
+
+    @keyframes grumpyWobble {
+      0%, 100% { transform: rotate(0deg) translateY(0); }
+      25%      { transform: rotate(-2.5deg) translateY(1px); }
+      75%      { transform: rotate(2.5deg) translateY(1px); }
+    }
+
+    @keyframes autoHop {
+      0%   { transform: scale(1) translateY(0); }
+      45%  { transform: scale(1.05) translateY(-6px) rotate(-2deg); }
+      100% { transform: scale(1) translateY(0); }
+    }
+
+    @keyframes autoSpin {
+      0%   { transform: rotateY(0deg) scale(1); }
+      50%  { transform: rotateY(180deg) scale(1.03); }
+      100% { transform: rotateY(360deg) scale(1); }
+    }
+
+    @keyframes bellySlide {
+      0%   { transform: translateX(0) rotate(0deg); }
+      40%  { transform: translateX(-14px) rotate(-8deg); }
+      75%  { transform: translateX(14px) rotate(8deg); }
+      100% { transform: translateX(0) rotate(0deg); }
+    }
+
+    @keyframes peekAround {
+      0%, 100% { transform: translateX(0) rotate(0deg); }
+      35%      { transform: translateX(-9px) rotate(-4deg); }
+      70%      { transform: translateX(9px) rotate(4deg); }
+    }
+
+    @keyframes autoWave {
+      0%, 100% { transform: rotate(0deg); }
+      50%      { transform: rotate(-20deg); }
+    }
+
+    @keyframes clapL {
+      0%, 100% { transform: rotate(0deg); }
+      50%      { transform: rotate(14deg); }
+    }
+
+    @keyframes clapR {
+      0%, 100% { transform: rotate(0deg); }
+      50%      { transform: rotate(-14deg); }
+    }
+
+    @keyframes orbitStars {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+
+    @keyframes flapL {
+      0%, 100% { transform: rotate(0deg); }
+      50%      { transform: rotate(4deg); }
+    }
+
+    @keyframes flapR {
+      0%, 100% { transform: rotate(0deg); }
+      50%      { transform: rotate(-4deg); }
+    }
+
+    @keyframes blink {
+      0%, 94%, 100% { transform: scaleY(1); }
+      97%           { transform: scaleY(0.12); }
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 27px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      animation: popIn 0.35s ease;
+    }
+
+    .sub {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 14.5px;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .choices {
+      display: grid;
+      gap: 12px;
+    }
+
+    .choices.side-by-side {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    button.btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 18px;
+      border: 1.5px solid var(--border);
+      background: var(--pill);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 15.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.2s var(--spring), background 0.2s ease, border-color 0.2s ease;
+    }
+
+    button.btn:hover {
+      background: var(--pill-hover);
+      border-color: #8cc4f7;
+      transform: translateY(-2px);
+    }
+
+    button.btn:active { transform: scale(0.97); }
+
+    button.btn.dodging {
+      position: fixed;
+      z-index: 9999;
+      margin: 0;
+      background: var(--rose-soft);
+      border-color: #fda4af;
+      color: #9f1239;
+      cursor: not-allowed;
+      user-select: none;
+      box-shadow: 0 14px 28px rgba(159, 18, 57, 0.16);
+      transform: none;
+      transition: none;
+    }
+
+    .badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--accent);
+      font-size: 13.5px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    button.btn.dodging .badge {
+      background: #ffe4e6;
+      border-color: #fda4af;
+      color: var(--rose);
+    }
+
+    .toast {
+      margin-top: 16px;
+      padding: 15px 16px;
+      border-radius: 18px;
+      background: var(--rose-soft);
+      border: 1px dashed #fda4af;
+      color: #9f1239;
+      font-size: 14.5px;
+      font-weight: 700;
+      line-height: 1.5;
+      display: none;
+      animation: popIn 0.35s ease;
+    }
+
+    .plans-btn {
+      margin-top: 12px;
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 1.5px solid #fda4af;
+      background: #ffffff;
+      color: #be123c;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.18s var(--spring), background 0.18s ease;
+    }
+
+    .plans-btn:hover {
+      background: #ffe4e6;
+      transform: translateY(-1px);
+    }
+
+    .plans-note {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #fda4af;
+      color: #881337;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .reset-btn {
+      margin-top: 12px;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: var(--pill);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .reset-btn:hover {
+      background: var(--pill-hover);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .penguin-svg, .wing-l, .wing-r, .eyes, h1, .toast {
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bgPenguins" aria-hidden="true"></canvas>
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
+
+  <main class="card" id="card">
+    <div class="arena" id="arena" data-heart="off">
+      <span class="auto-badge" id="autoBadge">Waving hi</span>
+
+      <div class="penguin-stage" id="penguinStage">
+        <svg class="penguin-svg" viewBox="0 0 160 150" role="img" aria-label="Playful autonomous penguin">
+          <path class="heart-halo" d="M80 24 C74 14, 60 14, 60 24 C60 33, 80 42, 80 42 C80 42, 100 33, 100 24 C100 14, 86 14, 80 24 Z" fill="#ff5d8f" />
+          <g class="angry-marks" stroke="#e11d48" stroke-width="2.6" stroke-linecap="round" fill="none">
+            <path d="M114 26 L122 34 M122 26 L114 34" />
+            <path d="M35 33 L41 39 M41 33 L35 39" />
+          </g>
+          <g class="dizzy-stars">
+            <circle cx="48" cy="34" r="3.5" fill="#ff9f1c" />
+            <circle cx="112" cy="34" r="3.5" fill="#2589e8" />
+            <circle cx="80" cy="20" r="3" fill="#ff5d8f" />
+          </g>
+          <ellipse cx="80" cy="138" rx="40" ry="7" fill="#b7daf8" opacity="0.7" />
+          <path class="wing-l" d="M44 74 C22 82, 18 106, 36 113 C47 117, 52 102, 52 88 Z" fill="#23426b" />
+          <path class="wing-r" d="M116 74 C138 82, 142 106, 124 113 C113 117, 108 102, 108 88 Z" fill="#23426b" />
+          <path d="M80 28 C48 28, 34 56, 34 96 C34 122, 52 134, 80 134 C108 134, 126 122, 126 96 C126 56, 112 28, 80 28 Z" fill="#23426b" />
+          <path d="M80 48 C59 48, 48 69, 48 99 C48 119, 61 129, 80 129 C99 129, 112 119, 112 99 C112 69, 101 48, 80 48 Z" fill="#fffdf9" />
+          <path d="M47 76 Q80 90 113 76 L113 89 Q80 103 47 89 Z" fill="#ff5d8f" />
+          <path d="M92 86 L104 112 L92 115 L83 91 Z" fill="#ff5d8f" />
+          <g class="eyes">
+            <circle cx="64" cy="57" r="5.5" fill="#173459" />
+            <circle cx="96" cy="57" r="5.5" fill="#173459" />
+            <circle cx="62.2" cy="55" r="2.2" fill="#ffffff" />
+            <circle cx="94.2" cy="55" r="2.2" fill="#ffffff" />
+          </g>
+          <g class="angry-marks" stroke="#173459" stroke-width="3.4" stroke-linecap="round">
+            <line x1="56" y1="47" x2="70" y2="53" />
+            <line x1="104" y1="47" x2="90" y2="53" />
+          </g>
+          <ellipse cx="54" cy="65" rx="7" ry="4.2" fill="#ff8fab" opacity="0.72" />
+          <ellipse cx="106" cy="65" rx="7" ry="4.2" fill="#ff8fab" opacity="0.72" />
+          <path d="M72 63 Q80 59 88 63 Q80 74 72 63 Z" fill="#ff9f1c" />
+          <ellipse cx="62" cy="133" rx="12" ry="6" fill="#ff9f1c" />
+          <ellipse cx="98" cy="133" rx="12" ry="6" fill="#ff9f1c" />
+        </svg>
+      </div>
+    </div>
+
+    <h1 id="title">Hey Bae</h1>
+    <p class="sub" id="subtitle">Pick how you want to answer:</p>
+
+    <div class="choices" id="choices" role="group" aria-label="Reply options"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <script>
+    const bgCanvas = document.getElementById("bgPenguins");
+    const bgCtx = bgCanvas.getContext("2d");
+    const fxCanvas = document.getElementById("fxCanvas");
+    const fxCtx = fxCanvas.getContext("2d");
+    const card = document.getElementById("card");
+    const arena = document.getElementById("arena");
+    const penguinStage = document.getElementById("penguinStage");
+    const autoBadge = document.getElementById("autoBadge");
+    const titleEl = document.getElementById("title");
+    const subtitleEl = document.getElementById("subtitle");
+    const choicesEl = document.getElementById("choices");
+    const toastEl = document.getElementById("toast");
+
+    let particles = [];
+    let flyingKisses = [];
+    let snowballs = [];
+    let fireSparks = [];
+    let splashes = [];
+    let locked = false;
+    let mode = "home";
+    let returnTimer = null;
+    let resizeHandler = null;
+    let autoStep = 0;
+    let bgPenguins = [];
+    let firePos = { x: 180, y: 500 };
+
+    const scarfColors = ["#ff5d8f", "#2589e8", "#ff9f1c", "#34b3a0", "#9b6dff"];
+
+    function initScene() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const groundY = h * 0.87;
+
+      firePos = {
+        x: w < 640 ? w * 0.24 : Math.max(130, w * 0.14),
+        y: groundY - 8
+      };
+
+      const penguins = [];
+      let id = 0;
+
+      const fireAngles = [-2.5, -1.7, -0.5, 0.4, 2.7];
+      fireAngles.forEach((ang, idx) => {
+        const radius = 56 + (idx % 2) * 14;
+        penguins.push({
+          id: id++,
+          role: "fire",
+          x: firePos.x + Math.cos(ang) * radius,
+          y: groundY - 4 + (idx % 2) * 6,
+          vx: 0,
+          scale: 0.42,
+          phase: idx * 0.9,
+          scarf: scarfColors[idx % scarfColors.length],
+          action: "sit",
+          actionTimer: 999,
+          diveT: 0,
+          kissCooldown: 180
+        });
+      });
+
+      const snowBaseX = w < 640 ? w * 0.78 : Math.min(w - 140, w * 0.85);
+      for (let i = 0; i < 6; i++) {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        penguins.push({
+          id: id++,
+          role: "snow",
+          x: snowBaseX + (col === 0 ? -56 : 56) + (row - 1) * 10,
+          y: groundY - 36 + row * 28,
+          vx: col === 0 ? 0.2 : -0.2,
+          scale: 0.4,
+          phase: i * 1.1,
+          scarf: scarfColors[(i + 2) % scarfColors.length],
+          action: "snowplay",
+          actionTimer: 180 + i * 35,
+          diveT: 0,
+          kissCooldown: 150,
+          throwCooldown: 85 + i * 28
+        });
+      }
+
+      const paradeCount = Math.max(8, Math.floor(w / 115));
+      for (let i = 0; i < paradeCount; i++) {
+        penguins.push({
+          id: id++,
+          role: "line",
+          lineIndex: i,
+          x: (i / paradeCount) * (w + 180) - 90,
+          y: groundY + 14,
+          vx: 0.85,
+          scale: 0.42,
+          phase: i * 0.65,
+          scarf: scarfColors[i % scarfColors.length],
+          action: "walk",
+          actionTimer: 999,
+          diveT: 0,
+          kissCooldown: 200
+        });
+      }
+
+      const gridCols = Math.max(4, Math.floor(w / 240));
+      const gridRows = 3;
+      for (let r = 0; r < gridRows; r++) {
+        for (let c = 0; c < gridCols; c++) {
+          const cellX = ((c + 0.5) / gridCols) * w;
+          const cellY = h * (0.16 + r * 0.21);
+          if (Math.abs(cellX - w * 0.5) < 235 && cellY < h * 0.78) continue;
+
+          const pool = ["walk", "slide", "dive", "kiss"];
+          const action = pool[(r * gridCols + c) % pool.length];
+          penguins.push({
+            id: id++,
+            role: "roam",
+            x: cellX + (Math.random() - 0.5) * 32,
+            y: Math.min(groundY - 26, cellY),
+            vx: (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.45),
+            scale: 0.36 + Math.random() * 0.14,
+            phase: (r + c) * 0.8,
+            scarf: scarfColors[(r + c) % scarfColors.length],
+            action,
+            actionTimer: 160 + Math.random() * 200,
+            diveT: 0,
+            kissCooldown: 90 + Math.random() * 140
+          });
+        }
+      }
+
+      bgPenguins = penguins;
+    }
+
+    function resizeCanvases() {
+      bgCanvas.width = fxCanvas.width = window.innerWidth;
+      bgCanvas.height = fxCanvas.height = window.innerHeight;
+      initScene();
+    }
+    resizeCanvases();
+    window.addEventListener("resize", resizeCanvases, { passive: true });
+
+    function drawMountains(ctx, w, h, isAngry) {
+      const groundY = h * 0.87;
+
+      ctx.save();
+      ctx.fillStyle = isAngry ? "#f4cbd6" : "#b9dbf7";
+      ctx.beginPath();
+      ctx.moveTo(0, groundY);
+      const peaksFar = [
+        [0, groundY - 120], [w * 0.12, groundY - 270], [w * 0.26, groundY - 165],
+        [w * 0.44, groundY - 310], [w * 0.62, groundY - 180], [w * 0.8, groundY - 295],
+        [w, groundY - 150], [w, groundY]
+      ];
+      for (const [px, py] of peaksFar) ctx.lineTo(px, py);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = isAngry ? "#ebb8c7" : "#9bc8ee";
+      ctx.beginPath();
+      ctx.moveTo(0, groundY);
+      const peaksNear = [
+        [0, groundY - 80], [w * 0.18, groundY - 195], [w * 0.35, groundY - 110],
+        [w * 0.56, groundY - 220], [w * 0.74, groundY - 130], [w * 0.92, groundY - 205],
+        [w, groundY - 90], [w, groundY]
+      ];
+      for (const [px, py] of peaksNear) ctx.lineTo(px, py);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+      const caps = [
+        [w * 0.18, groundY - 195, 42],
+        [w * 0.56, groundY - 220, 48],
+        [w * 0.92, groundY - 205, 40]
+      ];
+      for (const [cx, cy, spread] of caps) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx - spread * 0.65, cy + 48);
+        ctx.lineTo(cx - spread * 0.2, cy + 36);
+        ctx.lineTo(cx, cy + 54);
+        ctx.lineTo(cx + spread * 0.25, cy + 38);
+        ctx.lineTo(cx + spread * 0.65, cy + 50);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const grad = ctx.createLinearGradient(0, groundY - 10, 0, h);
+      grad.addColorStop(0, isAngry ? "#ffe4ec" : "#e9f6ff");
+      grad.addColorStop(1, isAngry ? "#f9cdd9" : "#c6e4fb");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, groundY, w, h - groundY);
+
+      ctx.strokeStyle = isAngry ? "#fda4af" : "#b8dcf8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, groundY);
+      ctx.lineTo(w, groundY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawCampfire(ctx, x, y, t, isAngry) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      const glow = ctx.createRadialGradient(0, -14, 4, 0, -14, isAngry ? 54 : 74);
+      glow.addColorStop(0, isAngry ? "rgba(251, 113, 133, 0.35)" : "rgba(255, 178, 74, 0.42)");
+      glow.addColorStop(1, "rgba(255, 178, 74, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, -14, 74, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#5c3a21";
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-18, 4);
+      ctx.lineTo(18, -4);
+      ctx.moveTo(18, 4);
+      ctx.lineTo(-18, -4);
+      ctx.stroke();
+
+      const flicker = Math.sin(t * 0.14) * 4;
+      ctx.fillStyle = "#ff7b00";
+      ctx.beginPath();
+      ctx.moveTo(-14, 0);
+      ctx.quadraticCurveTo(-12, -24, flicker * 0.4, -38 - flicker * 0.4);
+      ctx.quadraticCurveTo(12, -24, 14, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.quadraticCurveTo(-6, -15, -flicker * 0.2, -25);
+      ctx.quadraticCurveTo(6, -15, 7, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+
+      if (Math.random() < 0.35) {
+        fireSparks.push({
+          x: x + (Math.random() - 0.5) * 14,
+          y: y - 26,
+          vx: (Math.random() - 0.5) * 0.7,
+          vy: -1.1 - Math.random() * 1.1,
+          life: 1,
+          color: Math.random() < 0.5 ? "#ffd166" : "#ff7b00"
+        });
+      }
+    }
+
+    function drawCartoonPenguin(ctx, p, t, isAngry) {
+      const facing = p.role === "fire"
+        ? (p.x < firePos.x ? 1 : -1)
+        : (p.vx >= 0 ? 1 : -1);
+
+      const isSitting = p.role === "fire";
+      const isSliding = !isAngry && p.role === "roam" && p.action === "slide";
+      const isDiving = !isAngry && p.role === "roam" && p.action === "dive";
+
+      let offsetY = 0;
+      let rot = 0;
+      let scaleX = p.scale * facing;
+      let scaleY = p.scale;
+
+      if (isAngry) {
+        rot = Math.sin(t * 0.06 + p.phase) * 0.05;
+      } else if (isSitting) {
+        offsetY = Math.sin(t * 0.05 + p.phase) * 1.8;
+        rot = facing * 0.04;
+      } else if (isSliding) {
+        rot = facing * 1.18;
+        offsetY = 8 + Math.sin(t * 0.18 + p.phase) * 2;
+        if (Math.random() < 0.35) {
+          particles.push({
+            x: p.x - facing * 18,
+            y: p.y + 16,
+            vx: -facing * (0.6 + Math.random() * 1.1),
+            vy: -0.4 - Math.random() * 0.7,
+            r: 2.5 + Math.random() * 2.2,
+            life: 0.8,
+            decay: 0.035,
+            color: "#ffffff"
+          });
+        }
+      } else if (isDiving) {
+        p.diveT += 0.035;
+        const arc = Math.sin(Math.min(Math.PI, p.diveT));
+        offsetY = -arc * 44;
+        rot = facing * (0.4 + p.diveT * 1.35);
+        if (p.diveT >= Math.PI) {
+          splashes.push({ x: p.x, y: p.y + 12, r: 6, alpha: 0.85 });
+          p.diveT = 0;
+          p.action = "walk";
+          p.actionTimer = 180 + Math.random() * 220;
+        }
+      } else {
+        const step = Math.sin(t * 0.11 + p.phase);
+        offsetY = -Math.abs(step) * (p.role === "line" ? 5 : 3.5);
+        rot = step * (p.role === "line" ? 0.11 : 0.08);
+      }
+
+      ctx.save();
+      ctx.translate(p.x, p.y + offsetY);
+      ctx.scale(scaleX, scaleY);
+      ctx.rotate(rot);
+
+      const outline = "#1a3354";
+      ctx.lineWidth = 4.2;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+
+      ctx.fillStyle = "rgba(23, 52, 89, 0.12)";
+      ctx.beginPath();
+      ctx.ellipse(0, 50, 24, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const flap = isAngry ? 0.12 : (isSitting ? 0.06 : Math.sin(t * 0.14 + p.phase) * 0.22);
+      ctx.fillStyle = "#23426b";
+      ctx.strokeStyle = outline;
+      ctx.beginPath();
+      ctx.ellipse(-27, 10, 9, 16, 0.35 + flap, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(27, 10, 9, 16, -0.35 - flap, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#23426b";
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 27, 40, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fffdf9";
+      ctx.beginPath();
+      ctx.ellipse(0, 16, 18, 29, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = isAngry ? "#fb7185" : p.scarf;
+      ctx.beginPath();
+      ctx.roundRect(-22, -6, 44, 11, 5.5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = outline;
+      ctx.beginPath();
+      ctx.arc(-9.5, -18, 4.2, 0, Math.PI * 2);
+      ctx.arc(9.5, -18, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-11, -19.5, 1.5, 0, Math.PI * 2);
+      ctx.arc(8, -19.5, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isAngry) {
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.moveTo(-16, -26);
+        ctx.lineTo(-4, -21);
+        ctx.moveTo(16, -26);
+        ctx.lineTo(4, -21);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#e11d48";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(22, -39);
+        ctx.lineTo(29, -32);
+        ctx.moveTo(29, -39);
+        ctx.lineTo(22, -32);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = isAngry ? "rgba(251, 113, 133, 0.85)" : "rgba(255, 143, 171, 0.65)";
+      ctx.beginPath();
+      ctx.ellipse(-15, -11, 4.5, 2.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(15, -11, 4.5, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ff9f1c";
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-6, -13);
+      ctx.lineTo(6, -13);
+      ctx.lineTo(0, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      const footL = (isSliding || isSitting) ? 0 : Math.sin(t * 0.11 + p.phase) * 5;
+      const footR = (isSliding || isSitting) ? 0 : -Math.sin(t * 0.11 + p.phase) * 5;
+      ctx.fillStyle = "#ff9f1c";
+      ctx.beginPath();
+      ctx.ellipse(-11, 48 + footL, 8, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(11, 48 + footR, 8, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawHeartShape(ctx, x, y, size, alpha) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, alpha);
+      ctx.translate(x, y);
+      ctx.scale(size, size);
+      ctx.fillStyle = "#ff5d8f";
+      ctx.beginPath();
+      ctx.moveTo(0, 5);
+      ctx.bezierCurveTo(-7, -5, -16, 3, 0, 16);
+      ctx.bezierCurveTo(16, 3, 7, -5, 0, 5);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    let frame = 0;
+    function tickBgPenguins() {
+      frame += 1;
+      const w = bgCanvas.width;
+      const h = bgCanvas.height;
+      bgCtx.clearRect(0, 0, w, h);
+      const isAngry = mode === "busy";
+
+      drawMountains(bgCtx, w, h, isAngry);
+      drawCampfire(bgCtx, firePos.x, firePos.y, frame, isAngry);
+
+      fireSparks = fireSparks.filter((s) => s.life > 0);
+      for (const s of fireSparks) {
+        s.x += s.vx;
+        s.y += s.vy;
+        s.life -= 0.024;
+        bgCtx.save();
+        bgCtx.globalAlpha = Math.max(0, s.life);
+        bgCtx.fillStyle = s.color;
+        bgCtx.beginPath();
+        bgCtx.arc(s.x, s.y, 2.4, 0, Math.PI * 2);
+        bgCtx.fill();
+        bgCtx.restore();
+      }
+
+      splashes = splashes.filter((s) => s.alpha > 0.02);
+      for (const s of splashes) {
+        bgCtx.save();
+        bgCtx.globalAlpha = s.alpha;
+        bgCtx.strokeStyle = "#2589e8";
+        bgCtx.lineWidth = 3;
+        bgCtx.beginPath();
+        bgCtx.ellipse(s.x, s.y, s.r, s.r * 0.35, 0, 0, Math.PI * 2);
+        bgCtx.stroke();
+        bgCtx.restore();
+        s.r += 1.4;
+        s.alpha *= 0.93;
+      }
+
+      for (const p of bgPenguins) {
+        if (p.role === "line") {
+          p.x += p.vx;
+          if (p.x > w + 160) p.x = -120;
+        } else if (p.role === "snow") {
+          if (!isAngry) {
+            p.throwCooldown -= 1;
+            if (p.throwCooldown <= 0) {
+              const dir = p.vx >= 0 ? 1 : -1;
+              snowballs.push({
+                x: p.x + dir * 16,
+                y: p.y - 10,
+                vx: dir * (2.6 + Math.random() * 0.9),
+                vy: -2.4 - Math.random() * 0.7,
+                life: 1
+              });
+              p.throwCooldown = 115 + Math.random() * 90;
+              p.vx = -p.vx;
+            }
+          }
+        } else if (p.role === "roam") {
+          const speedMult = (!isAngry && p.action === "slide") ? 2.2 : 1;
+          p.x += p.vx * speedMult;
+          if (p.x < -30) p.x = w + 30;
+          if (p.x > w + 30) p.x = -30;
+
+          p.actionTimer -= 1;
+          if (p.actionTimer <= 0) {
+            const pool = ["walk", "slide", "dive", "kiss"];
+            p.action = pool[Math.floor(Math.random() * pool.length)];
+            p.actionTimer = 160 + Math.random() * 220;
+            if (Math.random() < 0.35) p.vx = -p.vx;
+          }
+
+          if (!isAngry && p.action === "kiss") {
+            p.kissCooldown -= 1;
+            if (p.kissCooldown <= 0) {
+              const facing = p.vx >= 0 ? 1 : -1;
+              flyingKisses.push({
+                x: p.x + facing * 14,
+                y: p.y - 14,
+                vx: facing * (1.1 + Math.random() * 0.7),
+                vy: -1.0 - Math.random() * 0.5,
+                life: 1,
+                scale: 0.65 + p.scale * 0.45
+              });
+              p.kissCooldown = 105 + Math.random() * 140;
+            }
+          }
+        }
+
+        drawCartoonPenguin(bgCtx, p, frame, isAngry);
+      }
+
+      snowballs = snowballs.filter((sb) => sb.life > 0);
+      for (const sb of snowballs) {
+        sb.x += sb.vx;
+        sb.y += sb.vy;
+        sb.vy += 0.085;
+        sb.life -= 0.018;
+        bgCtx.save();
+        bgCtx.globalAlpha = Math.max(0, sb.life);
+        bgCtx.fillStyle = "#ffffff";
+        bgCtx.strokeStyle = "#9bc8ee";
+        bgCtx.lineWidth = 2;
+        bgCtx.beginPath();
+        bgCtx.arc(sb.x, sb.y, 6.5, 0, Math.PI * 2);
+        bgCtx.fill();
+        bgCtx.stroke();
+        bgCtx.restore();
+      }
+
+      flyingKisses = flyingKisses.filter((k) => k.life > 0);
+      for (const k of flyingKisses) {
+        k.x += k.vx;
+        k.y += k.vy + Math.sin(k.life * 8) * 0.35;
+        k.life -= 0.014;
+        drawHeartShape(bgCtx, k.x, k.y, k.scale, k.life);
+      }
+
+      requestAnimationFrame(tickBgPenguins);
+    }
+    tickBgPenguins();
+
+    function spawnBurst(x, y, count = 12, colors = ["#2589e8", "#ff5d8f", "#ff9f1c"]) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 1.1 + Math.random() * 2.4;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: 2.2 + Math.random() * 2.4,
+          life: 1,
+          decay: 0.02 + Math.random() * 0.015,
+          color: colors[i % colors.length]
+        });
+      }
+    }
+
+    function tickFx() {
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      particles = particles.filter((p) => p.life > 0);
+      for (const p of particles) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= p.decay;
+        fxCtx.globalAlpha = Math.max(0, p.life);
+        fxCtx.fillStyle = p.color;
+        fxCtx.beginPath();
+        fxCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        fxCtx.fill();
+      }
+      fxCtx.globalAlpha = 1;
+      requestAnimationFrame(tickFx);
+    }
+    tickFx();
+
+    function setAngryMood(active) {
+      card.classList.toggle("angry", active);
+      arena.classList.toggle("angry", active);
+      if (active) {
+        arena.dataset.heart = "off";
+        penguinStage.classList.remove("hop", "spin", "wave", "slide", "peek", "clap");
+        autoBadge.textContent = "Hmph! 😠";
+      }
+    }
+
+    function triggerCenterTrick(cls, label, heart = "off") {
+      if (mode === "busy") return;
+      penguinStage.classList.remove("hop", "spin", "wave", "slide", "peek", "clap");
+      void penguinStage.offsetWidth;
+      penguinStage.classList.add(cls);
+      arena.dataset.heart = heart;
+      autoBadge.textContent = label;
+      const r = penguinStage.getBoundingClientRect();
+      spawnBurst(r.left + r.width / 2, r.top + r.height / 2, 10, ["#2589e8", "#ff5d8f", "#ff9f1c"]);
+    }
+
+    function playAutonomousRoutine() {
+      if (mode !== "home") return;
+
+      const actions = [
+        () => triggerCenterTrick("wave", "Waving hi", "off"),
+        () => triggerCenterTrick("hop", "Feeling cute", "on"),
+        () => triggerCenterTrick("slide", "Belly slide", "off"),
+        () => triggerCenterTrick("clap", "Cheering", "on"),
+        () => triggerCenterTrick("peek", "Peeking", "off"),
+        () => triggerCenterTrick("spin", "Happy spin", "on")
+      ];
+
+      actions[autoStep % actions.length]();
+      autoStep += 1;
+    }
+
+    setInterval(playAutonomousRoutine, 5200);
+
+    function setTitle(text) {
+      titleEl.textContent = text;
+      titleEl.style.animation = "none";
+      void titleEl.offsetWidth;
+      titleEl.style.animation = "";
+    }
+
+    function removeNoBtn() {
+      const existing = document.getElementById("noBtn");
+      if (existing) existing.remove();
+      if (resizeHandler) {
+        window.removeEventListener("resize", resizeHandler);
+        resizeHandler = null;
+      }
+    }
+
+    function showHeyBae() {
+      clearTimeout(returnTimer);
+      removeNoBtn();
+      locked = false;
+      mode = "home";
+      setAngryMood(false);
+      autoBadge.textContent = "Waving hi";
+      choicesEl.classList.remove("side-by-side");
+      toastEl.style.display = "none";
+      toastEl.innerHTML = "";
+
+      setTitle("Hey Bae");
+      subtitleEl.textContent = "Pick how you want to answer:";
+
+      choicesEl.innerHTML = `
+        <button class="btn" type="button" onclick="pickLove()">
+          <span class="badge">1</span>
+          <span>Hey My Love</span>
+        </button>
+        <button class="btn" type="button" onclick="pickBusy()">
+          <span class="badge">2</span>
+          <span>I'm Busy now</span>
+        </button>
+      `;
+    }
+
+    function showPlans() {
+      choicesEl.innerHTML = "";
+      subtitleEl.textContent = "Date night is locked in:";
+      toastEl.style.display = "block";
+      toastEl.innerHTML = `
+        <div>I miss you and I'm hungry, I want date night, thank you in advance 💖</div>
+        <div class="plans-note">Steak and veggies 🥩🥦</div>
+        <button class="reset-btn" type="button" onclick="showHeyBae()">Back to Hey Bae</button>
+      `;
+      triggerCenterTrick("clap", "Steak night!", "on");
+    }
+
+    function pickLove() {
+      if (locked) return;
+      mode = "love";
+      setAngryMood(false);
+      triggerCenterTrick("hop", "Date night", "on");
+      toastEl.style.display = "block";
+      toastEl.innerHTML = `
+        <div>I miss you and I'm hungry, I want date night, thank you in advance 💖</div>
+        <button class="plans-btn" id="plansBtn" type="button" onclick="showPlans()">What's the plans?</button>
+      `;
+    }
+
+    function pickBusy() {
+      if (locked) return;
+      clearTimeout(returnTimer);
+      removeNoBtn();
+      mode = "busy";
+      setAngryMood(true);
+      toastEl.style.display = "none";
+      choicesEl.classList.add("side-by-side");
+
+      setTitle("I knew you didn't love me, let's try again");
+      subtitleEl.textContent = "Choose carefully:";
+
+      choicesEl.innerHTML = `
+        <button class="btn" type="button" onclick="pickYes()">
+          <span class="badge">1</span>
+          <span>Yes</span>
+        </button>
+        <button class="btn" id="noBtn" type="button" tabindex="-1" aria-disabled="true">
+          <span class="badge">2</span>
+          <span>No</span>
+        </button>
+      `;
+
+      const noBtn = document.getElementById("noBtn");
+      let dodged = false;
+      let btnW = 160;
+      let btnH = 52;
+      let curX = 0;
+      let curY = 0;
+      const readyAt = Date.now() + 250;
+
+      const moveNoBtn = () => {
+        if (!noBtn || !noBtn.isConnected) return;
+        const pad = 28;
+        const maxX = Math.max(pad, window.innerWidth - btnW - pad);
+        const maxY = Math.max(pad, window.innerHeight - btnH - pad);
+
+        let nextX = curX;
+        let nextY = curY;
+        for (let i = 0; i < 16; i++) {
+          const cx = pad + Math.random() * Math.max(0, maxX - pad);
+          const cy = pad + Math.random() * Math.max(0, maxY - pad);
+          if (Math.hypot(cx - curX, cy - curY) >= 100) {
+            nextX = cx;
+            nextY = cy;
+            break;
+          }
+        }
+
+        curX = Math.round(Math.min(Math.max(nextX, pad), maxX));
+        curY = Math.round(Math.min(Math.max(nextY, pad), maxY));
+        noBtn.style.left = `${curX}px`;
+        noBtn.style.top = `${curY}px`;
+        spawnBurst(curX + btnW / 2, curY + btnH / 2, 8, ["#fb7185", "#e11d48"]);
+      };
+
+      const dodge = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (!dodged && Date.now() < readyAt && e.type !== "click" && e.type !== "pointerdown") {
+          return;
+        }
+
+        if (!dodged) {
+          const rect = noBtn.getBoundingClientRect();
+          btnW = Math.min(rect.width || 160, window.innerWidth - 56);
+          btnH = rect.height || 52;
+          curX = Math.round(rect.left);
+          curY = Math.round(rect.top);
+
+          document.body.appendChild(noBtn);
+          noBtn.classList.add("dodging");
+          noBtn.style.width = `${btnW}px`;
+          noBtn.style.height = `${btnH}px`;
+          noBtn.style.left = `${curX}px`;
+          noBtn.style.top = `${curY}px`;
+          dodged = true;
+        }
+
+        moveNoBtn();
+      };
+
+      noBtn.addEventListener("pointerenter", dodge);
+      noBtn.addEventListener("mouseover", dodge);
+      noBtn.addEventListener("pointerdown", dodge);
+      noBtn.addEventListener("click", dodge);
+
+      resizeHandler = () => {
+        if (dodged && noBtn.isConnected) moveNoBtn();
+      };
+      window.addEventListener("resize", resizeHandler, { passive: true });
+    }
+
+    function pickYes() {
+      if (locked) return;
+      locked = true;
+      mode = "win";
+      removeNoBtn();
+      setAngryMood(false);
+      triggerCenterTrick("spin", "Forgiven!", "on");
+      choicesEl.classList.remove("side-by-side");
+      toastEl.style.display = "none";
+
+      setTitle("I knew you would make the right choice");
+      subtitleEl.textContent = "Taking you back to Hey Bae...";
+      choicesEl.innerHTML = "";
+
+      returnTimer = setTimeout(() => {
+        showHeyBae();
+      }, 1800);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (locked) return;
+      if (e.key === "1") {
+        if (mode === "home") pickLove();
+        else if (mode === "busy") pickYes();
+      } else if (e.key === "2" && mode === "home") {
+        pickBusy();
+      }
+    });
+
+    showHeyBae();
+  </script>
+</body>
+</html>
